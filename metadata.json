@@ -1,0 +1,7 @@
+{
+  "name": "Yilama Events Pro",
+  "description": "A production-ready ticketing platform powered by Supabase, featuring real-time scanning, secure transfers, and automated ticket issuance.",
+  "requestFramePermissions": [
+    "camera"
+  ]
+}

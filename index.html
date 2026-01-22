@@ -1,0 +1,263 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Yilama Events · Pro Edition</title>
+    
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+    <script src="https://unpkg.com/html5-qrcode" type="text/javascript"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/gsap.min.js"></script>
+
+    <style>
+        :root {
+            --ios-bg: #F2F2F7;
+            --ios-card: #FFFFFF;
+            --ios-blue: #007AFF;
+            --ios-text: #1C1C1E;
+            --ios-gray: #8E8E93;
+            --glass-bg: rgba(255, 255, 255, 0.75);
+            --glass-border: rgba(255, 255, 255, 0.4);
+            --safe-bottom: env(safe-area-inset-bottom, 20px);
+        }
+
+        body { 
+            font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            background-color: var(--ios-bg);
+            color: var(--ios-text);
+            -webkit-tap-highlight-color: transparent;
+            overflow-x: hidden;
+        }
+
+        #preloader {
+            position: fixed;
+            inset: 0;
+            background: radial-gradient(circle at top, #ffffff 0%, #dfe7ff 35%, #b1c8ff 100%);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 1.5rem;
+            z-index: 9999;
+            color: #0f172a;
+        }
+
+        .preloader-spinner {
+            width: 48px;
+            height: 48px;
+            border-radius: 999px;
+            border: 4px solid rgba(15,23,42,0.15);
+            border-top-color: #0f172a;
+            animation: spin 1s linear infinite;
+        }
+
+        @keyframes spin { to { transform: rotate(360deg); } }
+
+        .glass {
+            background: var(--glass-bg);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            border-top: 1px solid var(--glass-border);
+        }
+
+        .view-section {
+            display: none;
+            opacity: 0;
+            padding-bottom: calc(80px + var(--safe-bottom));
+            min-height: 100vh;
+        }
+        .view-section.active { display: block; opacity: 1; }
+
+        .event-card, .ticket-card {
+            position: relative;
+            border-radius: 30px;
+            overflow: hidden;
+            min-height: 165px;
+            padding: 1.5rem;
+            color: white;
+            box-shadow: 0 18px 40px rgba(0,0,0,0.15);
+            background-size: cover;
+            background-position: center;
+            isolation: isolate;
+        }
+
+        .event-card::before, .ticket-card::before {
+            content: "";
+            position: absolute;
+            inset: 0;
+            background: linear-gradient(160deg, rgba(0,0,0,0.75), rgba(0,0,0,0.2));
+            z-index: 0;
+        }
+
+        .ticket-notch {
+            position: absolute;
+            width: 30px; height: 30px;
+            background-color: var(--ios-bg);
+            border-radius: 50%;
+            top: 50%; transform: translateY(-50%);
+            z-index: 10;
+        }
+        .notch-left { left: -15px; }
+        .notch-right { right: -15px; }
+
+        .ticket-tier {
+            border: 1px solid rgba(0,0,0,0.1);
+            border-radius: 20px;
+            padding: 16px;
+            background: rgba(255,255,255,0.85);
+            transition: all 0.2s ease;
+        }
+        .ticket-tier.active {
+            background: #0f172a;
+            color: white;
+            box-shadow: 0 15px 30px rgba(15,23,42,0.25);
+        }
+    </style>
+<link rel="stylesheet" href="/index.css">
+</head>
+<body>
+
+    <div id="preloader">
+        <div class="text-center relative z-10">
+            <div class="text-4xl font-black tracking-tighter mb-1">YILAMA</div>
+            <p class="text-[10px] uppercase tracking-[0.4em] opacity-40 mb-8">Events Experience</p>
+            <div class="preloader-spinner mx-auto"></div>
+            <p id="preloader-status" class="mt-6 text-[10px] font-mono opacity-40">Loading resources...</p>
+        </div>
+    </div>
+
+    <nav class="fixed bottom-6 left-4 right-4 h-16 glass rounded-[24px] shadow-2xl z-50 flex justify-around items-center px-2 max-w-md mx-auto border border-white/50">
+        <button onclick="app.navigate('home')" class="nav-btn p-3 rounded-full"><i class="fa-solid fa-calendar-day text-xl text-gray-400"></i></button>
+        <button onclick="app.navigate('wallet')" class="nav-btn p-3 rounded-full"><i class="fa-solid fa-wallet text-xl text-gray-400"></i></button>
+        <button onclick="app.navigate('scan')" class="nav-btn -mt-8 bg-black text-white w-14 h-14 rounded-full shadow-lg flex items-center justify-center border-4 border-[#F2F2F7]"><i class="fa-solid fa-qrcode text-xl"></i></button>
+        <button onclick="app.navigate('organizer')" class="nav-btn p-3 rounded-full"><i class="fa-solid fa-chart-pie text-xl text-gray-400"></i></button>
+        <button onclick="app.navigate('info')" class="nav-btn p-3 rounded-full"><i class="fa-solid fa-gear text-xl text-gray-400"></i></button>
+    </nav>
+
+    <main class="max-w-md mx-auto relative min-h-screen">
+        <div id="view-home" class="view-section active pt-14 px-5">
+            <header class="mb-6 flex justify-between items-end">
+                <div>
+                    <p id="home-welcome-msg" class="text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-1">Welcome</p>
+                    <h1 class="text-3xl font-bold tracking-tight text-gray-900">Events</h1>
+                </div>
+                <div id="home-auth-btn"></div>
+            </header>
+            <div class="relative mb-8"><input type="text" id="search-input" placeholder="Search events..." class="w-full px-5 py-4 rounded-[20px] bg-white shadow-sm focus:outline-none border border-transparent focus:border-blue-100" onkeyup="app.filterEvents()"></div>
+            <div id="events-container" class="space-y-6"></div>
+        </div>
+
+        <div id="view-wallet" class="view-section pt-14 px-5">
+            <h1 class="text-3xl font-bold mb-8">Wallet</h1>
+            <div id="wallet-container" class="space-y-4 pb-10"></div>
+            <div id="wallet-empty" class="hidden text-center pt-20 opacity-30">No active tickets</div>
+        </div>
+
+        <div id="view-organizer" class="view-section pt-14 px-5">
+            <h1 class="text-3xl font-bold mb-6 text-gray-900">Organizer</h1>
+            <div class="space-y-6">
+                <button onclick="app.openCreateEvent()" class="w-full bg-blue-600 text-white py-5 rounded-[24px] font-black text-xs uppercase tracking-widest shadow-lg active:scale-95 transition">Create New Event</button>
+                <div class="flex items-center justify-between mb-2">
+                    <h3 class="text-xs font-black uppercase tracking-widest text-gray-400">Your Hosted Events</h3>
+                </div>
+                <div id="org-events-list" class="space-y-4"></div>
+            </div>
+        </div>
+
+        <div id="view-scan" class="view-section pt-14 px-5 bg-black min-h-screen">
+            <div class="flex justify-between items-center mb-6">
+                <h1 class="text-3xl font-bold text-white">Scanner</h1>
+                <button onclick="app.navigate('home')" class="text-white opacity-40 text-xl"><i class="fa-solid fa-circle-xmark"></i></button>
+            </div>
+            <div class="relative w-full aspect-square rounded-[32px] overflow-hidden bg-gray-900 mb-8 border border-white/10 shadow-2xl">
+                <div id="reader" class="w-full h-full"></div>
+                <div class="absolute inset-0 border-4 border-blue-500/30 rounded-[32px] pointer-events-none"></div>
+            </div>
+            <div class="bg-white/5 p-2 rounded-[24px] flex border border-white/10">
+                <input type="text" id="manual-ticket-id" placeholder="Enter ID manually" class="bg-transparent text-white px-4 py-4 flex-1 outline-none font-mono text-sm tracking-widest">
+                <button onclick="app.manualCheckIn()" class="bg-white text-black px-6 rounded-[18px] font-black text-[10px] uppercase">Validate</button>
+            </div>
+        </div>
+
+        <div id="view-info" class="view-section pt-14 px-5">
+            <h1 class="text-3xl font-bold mb-8">Settings</h1>
+            <div class="bg-white p-6 rounded-[28px] shadow-sm border border-gray-100">
+                <button onclick="app.logout()" class="w-full bg-red-50 text-red-600 font-bold py-5 rounded-2xl active:bg-red-100 transition">Sign Out</button>
+            </div>
+            <p class="text-center mt-8 text-[10px] text-gray-400 font-bold uppercase tracking-[0.3em]">Yilama Events v2.0.1</p>
+        </div>
+    </main>
+
+    <!-- Modals -->
+    <div id="modal-event-detail" class="fixed inset-0 z-[60] hidden">
+        <div class="absolute inset-0 bg-black/60 backdrop-blur-sm" onclick="app.closeEventDetail()"></div>
+        <div class="absolute bottom-0 left-0 right-0 bg-white rounded-t-[40px] h-[92vh] overflow-hidden shadow-2xl" id="event-modal-content">
+            <div id="ed-hero" class="h-64 bg-cover bg-center relative">
+                <div class="absolute inset-0 bg-gradient-to-t from-black/80 to-transparent"></div>
+                <div class="absolute bottom-0 p-8">
+                    <h2 id="ed-title" class="text-3xl font-black text-white leading-tight"></h2>
+                </div>
+            </div>
+            <div class="p-8 space-y-8 overflow-y-auto h-[calc(92vh-256px-100px)]">
+                <div>
+                    <h4 class="text-[10px] font-black uppercase tracking-widest text-gray-400 mb-2">About Event</h4>
+                    <p id="ed-desc" class="text-gray-500 leading-relaxed text-sm"></p>
+                </div>
+                <div>
+                    <h4 class="text-[10px] font-black uppercase tracking-widest text-gray-400 mb-4">Select Tier</h4>
+                    <div id="ticket-type-options" class="space-y-3"></div>
+                </div>
+            </div>
+            <div class="absolute bottom-0 p-6 w-full bg-white border-t flex gap-4">
+                <button onclick="app.initiatePurchase()" class="w-full bg-black text-white py-5 rounded-[24px] font-black text-xs uppercase tracking-widest active:scale-95 transition shadow-xl">Get Tickets</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="modal-ticket-detail" class="fixed inset-0 z-[60] hidden">
+        <div class="absolute inset-0 bg-black/80 backdrop-blur-md" onclick="app.closeTicketDetail()"></div>
+        <div class="absolute bottom-0 left-0 right-0 bg-gray-100 rounded-t-[40px] h-[90vh]" id="ticket-modal-content">
+            <div class="p-8 pt-12">
+                <div class="bg-white rounded-[32px] p-8 mb-6 text-center shadow-2xl relative overflow-hidden">
+                    <div class="absolute top-0 left-0 w-full h-1.5 bg-blue-600"></div>
+                    <h2 id="td-event-title" class="text-2xl font-black mb-1"></h2>
+                    <p class="text-[10px] text-gray-400 uppercase font-bold tracking-widest mb-6">Present this QR at Entry</p>
+                    <div id="qrcode" class="my-8 flex justify-center p-4 bg-gray-50 rounded-3xl border border-gray-100"></div>
+                    <p id="td-ticket-id" class="font-mono text-xs opacity-40 tracking-widest uppercase"></p>
+                </div>
+                <div class="flex gap-4">
+                    <button onclick="app.transferTicket()" class="flex-1 py-5 rounded-[24px] bg-white text-blue-600 font-black text-xs uppercase tracking-widest border border-blue-50 shadow-sm active:scale-95 transition">Transfer</button>
+                    <button onclick="app.closeTicketDetail()" class="flex-1 py-5 rounded-[24px] bg-black text-white font-black text-xs uppercase tracking-widest shadow-xl active:scale-95 transition">Done</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="modal-login" class="fixed inset-0 z-[60] hidden flex items-center justify-center p-4">
+        <div class="absolute inset-0 bg-black/70 backdrop-blur-md" onclick="app.closeLoginModal()"></div>
+        <div class="bg-white w-full max-w-sm rounded-[40px] p-10 relative z-10 shadow-2xl">
+            <!-- Content Injected via index.tsx -->
+        </div>
+    </div>
+
+    <div id="scan-result-overlay" class="fixed inset-0 z-[70] hidden flex items-center justify-center bg-black/90 p-8 backdrop-blur-lg">
+        <div class="bg-white w-full max-w-xs rounded-[40px] p-10 text-center shadow-2xl">
+            <div id="scan-icon" class="text-6xl mb-6"></div>
+            <h2 id="scan-title" class="text-2xl font-black mb-8 leading-tight">Result</h2>
+            <button onclick="app.closeScanResult()" class="w-full bg-black text-white py-4 rounded-[20px] font-black text-xs uppercase tracking-widest active:scale-95 transition">Continue Scanning</button>
+        </div>
+    </div>
+
+    <div id="toast" class="fixed top-8 left-1/2 -translate-x-1/2 bg-white text-black px-8 py-4 rounded-full shadow-2xl z-[80] translate-y-[-200%] transition-transform border border-gray-100 flex items-center gap-3">
+        <div class="w-2 h-2 rounded-full bg-blue-600 animate-pulse"></div>
+        <span id="toast-message" class="text-xs font-black uppercase tracking-wider"></span>
+    </div>
+
+    <script type="module" src="./index.tsx"></script>
+<script type="module" src="/index.tsx"></script>
+</body>
+</html>
